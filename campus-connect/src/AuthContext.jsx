@@ -1,34 +1,39 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getToken, saveToken, clearToken, loginUser, registerUser, getMe } from './api';
-
-const AuthContext = createContext(null);
+import { AuthContext } from './context/contexts';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(getToken()));
 
-  // When the app starts: if a token is saved, ask the server who it belongs to
   useEffect(() => {
-    if (!getToken()) {
-      setLoading(false);
-      return;
-    }
+    if (!getToken()) return undefined;
+    let active = true;
     getMe()
-      .then((me) => setUser(me))
+      .then((me) => {
+        if (active) setUser(me);
+      })
       .catch(() => clearToken())
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function login(email, password) {
     const data = await loginUser({ email, password });
     saveToken(data.token);
     setUser(data.user);
+    return data.user;
   }
 
   async function register(name, email, password) {
     const data = await registerUser({ name, email, password });
     saveToken(data.token);
     setUser(data.user);
+    return data.user;
   }
 
   function logout() {
@@ -41,8 +46,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  return useContext(AuthContext);
 }
