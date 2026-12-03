@@ -26,6 +26,8 @@ export default function Predict() {
   const [prediction, setPrediction] = useState(null);
   const [predError, setPredError] = useState('');
   const [predLoading, setPredLoading] = useState(true);
+  const [slow, setSlow] = useState(false);
+
   const [retryTick, setRetryTick] = useState(0);
 
   const [modelInfo, setModelInfo] = useState(null);
@@ -50,6 +52,10 @@ export default function Predict() {
 
   useEffect(() => {
     let active = true;
+    const slowTimer = setTimeout(() => {
+      if (active) setSlow(true);
+    }, 4000);
+
     predictPlacement({
       cgpa: Number(debouncedForm.cgpa),
       internships: Number(debouncedForm.internships),
@@ -65,11 +71,16 @@ export default function Predict() {
         if (active) setPredError(err.message || 'Prediction failed.');
       })
       .finally(() => {
-        if (active) setPredLoading(false);
+        clearTimeout(slowTimer);
+        if (active) {
+          setSlow(false);
+          setPredLoading(false);
+        }
       });
 
     return () => {
       active = false;
+      clearTimeout(slowTimer);
     };
   }, [debouncedForm, retryTick]);
 
@@ -203,6 +214,12 @@ export default function Predict() {
                 onChange={(e) => updateField('coding_score', e.target.value)}
               />
             </div>
+
+            {predLoading && slow && (
+              <p className="muted" role="status" style={{ fontSize: '0.88rem' }}>
+                Waking up the server (free hosting sleeps when idle). This can take up to a minute...
+              </p>
+            )}
 
             {predError && (
               <div
